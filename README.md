@@ -2,38 +2,38 @@
 
 **Tired of grinding in Widgetable for your favorite items? Here's the solution!**
 
-Plays the Piggy Push mini-game in Widgetable for you. It takes a screenshot, finds every pig and
-the way it faces, plans the whole level, and taps the pigs in an order that frees them.
+This bot plays Widgetable's Piggy Push mini-game for you. It takes a screenshot, works out where every pig is and which
+way it faces, then plans the whole level and taps the pigs in an order that frees them.
 
 [![The bot starts, clears a level, and stops when volume down is pressed](demo.gif)](demo.mp4)
 
-[Watch the video with sound](demo.mp4). The gameplay and the bot's output are from a real run. The pop-up notifications,
-the volume button press and the sounds were added in editing, and the scores are hidden.
+[Watch the video with sound](demo.mp4). The gameplay and the bot's output are from a real run. I added the pop-up
+notifications, the volume button press and the sounds in editing, and hid the scores.
 
-You can run it two ways:
-
-- **[With a cable](#option-1-with-a-cable-from-a-computer)**: the bot runs on your computer.
-- **[Without a cable](#option-2-without-a-cable-on-the-phone)**: the bot runs on the phone itself, in Termux.
+You can run it [from a computer with a cable](#option-1-with-a-cable-from-a-computer), or
+[on the phone itself](#option-2-without-a-cable-on-the-phone) in Termux, with no cable.
 
 ## Before you start
 
-- **Phone:** any Android phone held upright should work, because the bot measures the pigs to adapt to the screen.
-  Full games have only been played on a Samsung Galaxy A35 (1080×2340, Android 16). On that phone, reading the board and tapping
-  also worked with the screen set to 720×1560 and 1080×1920. 1440p was only checked with enlarged screenshots. Tablets and
-  foldables are untested.
-- **No root needed.**
-- **Your account:** Widgetable may not allow bots. You use this at your own risk.
-- **Hands off:** you can't use the phone while the bot plays. An extra tap can ruin its plan.
+Any Android phone held upright should work, because the bot measures the pigs to adapt to the screen. You don't need root.
+
+I've only played full games on a Samsung Galaxy A35 (1080×2340, Android 16). On that phone, reading the board and tapping
+also worked with the screen set to 720×1560 and 1080×1920. I only checked 1440p with enlarged screenshots, and I haven't
+tried tablets or foldables.
+
+You can't use the phone while the bot plays, since an extra tap can ruin its plan.
+
+Widgetable may not allow bots, so you use this at your own risk.
 
 ## Privacy
 
-The bot runs entirely on your own devices. It has no accounts, no tracking and no networking code: it only
-runs `adb`, Android's own debugging tool. Screenshots are processed in memory and never saved, so they
-don't fill up your storage. The one exception is `stopped.png`: if the bot gets stuck, it saves one picture next to
-the script, replacing the previous one. Check it before sharing it.
+The bot runs entirely on your own devices. It doesn't track you or ask for an account, and it has no networking code of
+its own. All it runs is `adb`, Android's debugging tool.
 
-This covers the bot only. Widgetable and its ads still use the internet as usual, and the setup steps download
-software.
+Screenshots stay in memory, so they don't fill up your storage. If the bot gets stuck, it does save one picture,
+`stopped.png`, next to the script, replacing the previous one. Check that picture before you share it.
+
+Widgetable and its ads still use the internet as usual, and the setup steps download software.
 
 `adb` gives full control of a phone. Only approve computers you own, only use wireless debugging on Wi-Fi you
 trust, and turn debugging off when you aren't playing.
@@ -68,7 +68,9 @@ Names vary a little between phones. Czech Samsung names are in brackets.
 6. Start the bot with `./piggy.py` (uv) or `python piggy.py`.
 7. Open Piggy Push on a level and leave the phone alone.
 
-To stop, press **volume down** on the phone, press Ctrl+C on the computer, or open another app. The bot has only been run on Linux; macOS and Windows should work but are untested.
+To stop, press **volume down** on the phone, press Ctrl+C on the computer, or open another app.
+
+The only computer I've run the bot from uses Linux. macOS and Windows should work, but I haven't tested them.
 
 ## Option 2: without a cable, on the phone
 
@@ -105,24 +107,24 @@ You need Android 11 or newer, Wi-Fi, and about 300 MB of free space.
 1. Turn on **Wireless debugging**.
 2. In Termux, type `piggy`.
 3. If it asks for a port, type the number after the colon under **IP address & Port** (*IP adresa a port*) on the
-   main Wireless debugging screen. It is **not** the pairing port, and it changes when you restart the phone or
+   main Wireless debugging screen. This is a different number from the pairing port, and it changes when you restart the phone or
    switch wireless debugging off and on.
 4. When it says `Waiting for Piggy Push`, open the game on a level and leave the phone alone.
 
-To stop, press **volume down**, or open any other app. Progress in the game is kept: it offers to resume next time.
+To stop, press **volume down**, or open any other app. The game keeps your progress and offers to resume next time.
 
 ## What it does and doesn't do
 
 - When it starts playing, the phone shows a notification and vibrates once. When it stops, it vibrates twice and the
   notification says why. The notification comes from Android's "Shell", and may only show as an icon in the status bar.
-- After Game Over it waits for the revive offer to expire, taps the free **Get** button and starts again. This part has
-  been tested on a saved screenshot but not in a full unattended run.
-- It is designed not to tap ads, boosters or purchases. If an ad or another app opens, it stops.
+- After Game Over it waits for the revive offer to expire, taps the free **Get** button and starts again. I've tested
+  this on a saved screenshot, but not in a full unattended run.
+- It should never tap ads, boosters or purchases. If an ad or another app opens, it stops.
 - The game limits how many times you can claim coins ("Claims left"), so long runs are worth more than many short ones.
 
 ## Problems
 
-| Message | What to do |
+| Problem | What to do |
 |---|---|
 | Volume down does nothing | Open another app instead, which also stops the bot. Some phones may not let `adb` see the buttons. |
 | `unauthorized` | Unlock the phone and tap **Allow** on the debugging prompt. |
