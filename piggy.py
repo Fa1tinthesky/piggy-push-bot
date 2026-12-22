@@ -112,7 +112,7 @@ def find_pigs(img):
     scale = find_scale(shapes, width)
     pigs, unclear = {}, 0
     floor = scale and find_floor(img, scale)
-    if not floor:  # no pigs, or not the game board
+    if not scale or not floor:  # no pigs, or not the game board
         return pigs, unclear, scale
     for x, y, w, h, area, body in shapes:
         if y < HEADER * scale or y + h > floor or area < 600 * scale ** 2:
@@ -168,7 +168,7 @@ def solve(pigs):
             break
         for p in state:
             gap = slide(p, state)
-            if gap < 0.5:
+            if gap is None or gap < 0.5:
                 continue
             moved = list(p)
             moved[p[2]] += gap * p[3]
@@ -275,7 +275,7 @@ def watch_stop_key():
         subprocess.run(["adb", "shell", "pkill -f 'input [t]ap'"], capture_output=True, timeout=10)
 
     def watch():
-        for line in keys.stdout:
+        for line in keys.stdout or ():
             if b"KEY_VOLUMEDOWN" in line and line.split()[-1] == b"DOWN":
                 os.kill(os.getpid(), signal.SIGINT)
                 return
@@ -343,7 +343,7 @@ if __name__ == "__main__":
         main()
     except KeyboardInterrupt:
         reason = "Stopped by you"  # volume down or Ctrl+C
-    except subprocess.SubprocessError as e:
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
         reason = f"adb failed: {e} {(e.stderr or b'').decode()}"
     except SystemExit as e:
         reason = str(e)
