@@ -141,4 +141,4 @@ To stop, press **volume down**, or open any other app. The game keeps your progr
 uv run --with numpy --with opencv-python-headless python tests/test_piggy.py
 ```
 
-This is an unofficial fan project and isn't connected to Widgetable.
+This is an unofficial fan project and isn't connected to Widgetable made for educational purposes only.
