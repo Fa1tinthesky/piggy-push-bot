@@ -8,7 +8,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from piggy import claim_button, find_pigs, same, slide, solve
+import piggy
+from piggy import find_pigs, same, slide, solve, tap
 
 NAMES = {(0, 1): "DR", (0, -1): "UL", (1, 1): "UR", (1, -1): "DL"}
 boards = {}
@@ -38,7 +39,6 @@ for name, want in {
         got = Counter(NAMES[p[2:]] for p in pigs)
         assert got == want, (name, size, extra, got, want)
         assert len(solve(pigs)) == len(solve(boards.setdefault(name, pigs))), (name, size, extra)
-        assert bool(claim_button(img, size)) == (name == "game_over.png"), (name, size, extra)
     print(name, dict(want), "solved in", len(solve(boards[name])))
 
 # A real 720x1560 board with a banner ad: the ad is below the floor, so it is never read or tapped.
@@ -51,9 +51,6 @@ for name, pigs in boards.items():
     assert sum(leaves for _, leaves in solve(pigs)) == len(pigs), name
 
 assert same(boards["level1.jpg"], boards["level1_hint.png"])  # hint pig wiggles
-over = cv2.imread(str(ROOT / "tests/screens/game_over.png"))[:, :, ::-1].copy()
-over[1700:1740, 340:400] = 255  # an icon before "Get"
-assert claim_button(over, 1) is None
 
 # Head-on pair in one lane: neither can ever leave.
 assert not any(l for _, l in solve([(0, 0, 0, 1), (10, 0, 0, -1)]))
@@ -63,4 +60,52 @@ assert slide((0, 0, 0, 1), [(10, 2, 0, -1)]) is None
 # No pig can leave at first; one partial slide opens the board.
 ring = [(0, 2, 1, 1), (1, 12, 0, 1), (11, 12, 1, -1), (9, 0, 0, -1)]
 assert [leaves for _, leaves in solve(ring)] == [False, True, True, True, True]
+
+# Waits through other apps, Widgetable's own screens and landscape; plays on a board; pauses when it is left.
+blank = np.zeros((2340, 1080, 3), np.uint8)
+level = cv2.imread(str(ROOT / "tests/screens/level1.jpg"))[:, :, ::-1]
+assert not find_pigs(np.rot90(level))[0]
+now, shown, taps = ["chrome", blank], [], []
+steps = iter([("widgetable/main", blank), ("chrome", level), ("widgetable/main", level),
+              ("widgetable/main", blank), ("widgetable/main", level)])
+
+
+def next_step(_):
+    if (step := next(steps, None)) is None:
+        raise KeyboardInterrupt
+    now[:] = step
+
+
+def fake_tap(points, app):
+    taps.append((app, len(points)))
+    now[:] = "widgetable/ad", blank
+
+
+piggy.watch_stop_key = lambda: None
+piggy.focus = lambda: now[0]
+piggy.screenshot = lambda: now[1]
+piggy.notify = lambda title, *_: shown.append(title)
+piggy.tap = fake_tap
+piggy.time.sleep = next_step
+try:
+    piggy.main()
+except KeyboardInterrupt:
+    pass
+assert taps == [("widgetable/main", 8)] * 2, taps
+assert shown == ["Piggy bot is playing", "Piggy bot paused"] * 2, shown
+
+# Leaving the game in the middle of a burst cancels the remaining taps instead of quitting.
+cancelled = []
+
+
+class Burst:
+    returncode = None
+    poll = staticmethod(lambda: None)
+    wait = staticmethod(lambda timeout: cancelled.append("wait"))
+
+
+tap.__globals__["subprocess"].Popen = lambda *_: Burst
+piggy.stop_taps = lambda: cancelled.append("stop")
+tap([(1, 1)], "widgetable/main")
+assert cancelled == ["stop", "wait"]
 print("ok")

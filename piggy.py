@@ -5,7 +5,8 @@
 # ///
 """Plays Widgetable's Piggy Push through adb, from a PC or from Termux on the phone itself.
 
-Run ./piggy.py (Termux: python piggy.py), then open a level. Volume down, Ctrl+C or leaving the game stops it.
+Run ./piggy.py (Termux: python piggy.py), then open a level. It pauses when the board is gone.
+Volume down or Ctrl+C stops it.
 """
 import atexit
 import os
@@ -28,8 +29,7 @@ HALF_LEN, HALF_WID = 2, 1  # pig half-size in units
 HEADER = 700        # space at the top that is never board
 TAP_GAP = 0.12      # seconds between taps on pigs that can all leave
 MAX_STATES = 20000
-GIVE_UP = 60        # seconds without a move; game over + revive offer take about 30
-GET = Path(__file__).with_name("get.npy")
+GIVE_UP = 10        # seconds without a move before pausing; the next level must appear sooner
 
 
 def blobs(mask, min_area):
@@ -112,7 +112,7 @@ def find_pigs(img):
     scale = find_scale(shapes, width)
     pigs, unclear = {}, 0
     floor = scale and find_floor(img, scale)
-    if not scale or not floor:  # no pigs, or not the game board
+    if not scale or not floor or img.shape[0] <= width:  # no pigs, or not the game board
         return pigs, unclear, scale
     for x, y, w, h, area, body in shapes:
         if y < HEADER * scale or y + h > floor or area < 600 * scale ** 2:
@@ -186,8 +186,8 @@ def adb(*args):
 def screenshot():
     raw = adb("exec-out", "screencap")  # header with width, height and pixel format, then RGBA
     w, h, pixels = np.frombuffer(raw[:12], "<u4").tolist() if len(raw) > 16 else (0, 0, 0)
-    if pixels != 1 or h <= w:
-        sys.exit(f"Need a portrait RGBA screen, got {w}x{h} in format {pixels}")
+    if pixels != 1:
+        sys.exit(f"Need an RGBA screen, got {w}x{h} in format {pixels}")
     return np.frombuffer(raw, np.uint8, offset=len(raw) - w * h * 4).reshape(h, w, 4)[:, :, :3]
 
 
@@ -206,46 +206,12 @@ def settled(expected=None):
     """Screenshot once pigs have stopped moving and every one of them is readable."""
     before, tries = None, 0
     while True:
-        img = screenshot()
-        pigs, unclear, scale = find_pigs(img)
+        pigs, unclear, _ = find_pigs(screenshot())
         tries += 1
         steady = before is not None and same(pigs, before)
         if steady and (tries > 8 or not unclear and (expected in (None, len(pigs)) or tries > 4)):
-            return img, pigs, scale
+            return pigs
         before = pigs
-
-
-def resize(img, scale):
-    """Bilinear resize by scale."""
-    h, w = (round(n * scale) for n in img.shape[:2])
-    y = np.clip((np.arange(h) + 0.5) / scale - 0.5, 0, img.shape[0] - 1)
-    x = np.clip((np.arange(w) + 0.5) / scale - 0.5, 0, img.shape[1] - 1)
-    y0, x0 = y.astype(int), x.astype(int)
-    y1, x1 = np.minimum(y0 + 1, img.shape[0] - 1), np.minimum(x0 + 1, img.shape[1] - 1)
-    fy, fx = (y - y0)[:, None, None], (x - x0)[None, :, None]
-    img = img.astype(float)
-    return ((img[y0][:, x0] * (1 - fx) + img[y0][:, x1] * fx) * (1 - fy)
-            + (img[y1][:, x0] * (1 - fx) + img[y1][:, x1] * fx) * fy)
-
-
-def claim_button(img, scale):
-    """Where to tap the free "Get" button on the results screen, or None."""
-    brown = (np.abs(img.astype(np.int16) - (199, 115, 52)) < 12).all(axis=2)
-    word = np.load(GET).astype(float)
-    wh, ww = word.shape[:2]
-    for x, y, w, h, _, _ in blobs(brown, 40000 * scale ** 2):
-        # The "Revive via Ad" button has the same colour but is wider.
-        if not (610 < w / scale < 710 and 110 < h / scale < 150):
-            continue
-        row = resize(img[y:y + h, x:x + w], 1 / scale)
-        middle = (row.shape[0] - wh) // 2
-        diff, left = min((np.abs(row[top:top + wh, i:i + ww] - word).mean(), i)
-                         for top in range(max(0, middle - 8), middle + 9) for i in range(150, 300)
-                         if top + wh <= row.shape[0] and i + ww <= row.shape[1])
-        # Anything else before the word would be an icon, such as an ad.
-        if diff < 20 and row[25:-25, 40:left - 5].std(axis=(0, 1)).max() < 6:
-            return x + round((left + ww / 2) * scale), y + h // 2
-    return None
 
 
 def stop(why):
@@ -263,6 +229,11 @@ def notify(title, text, buzz):
         pass
 
 
+def stop_taps():
+    # Taps are sent in bursts that would otherwise carry on for seconds. [t] keeps pkill from matching itself.
+    subprocess.run(["adb", "shell", "pkill -f 'input [t]ap'"], capture_output=True, timeout=10)
+
+
 def watch_stop_key():
     """Make the volume down key stop the bot, and make sure no taps are left running when it ends."""
     # -tt: without a terminal, getevent holds its output back.
@@ -271,8 +242,7 @@ def watch_stop_key():
 
     def cleanup():
         keys.kill()
-        # Taps are sent in bursts that would otherwise carry on for seconds. [t] keeps pkill from matching itself.
-        subprocess.run(["adb", "shell", "pkill -f 'input [t]ap'"], capture_output=True, timeout=10)
+        stop_taps()
 
     def watch():
         for line in keys.stdout or ():
@@ -285,38 +255,50 @@ def watch_stop_key():
 
 
 def tap(points, app):
-    """Tap all points in one go, but quit as soon as the game is no longer in front."""
+    """Tap all points in one go, but give up as soon as the game is no longer in front."""
     taps = subprocess.Popen(["adb", "shell", f"; sleep {TAP_GAP}; ".join(f"input tap {x} {y}" for x, y in points)])
     while taps.poll() is None:
         if focus() != app:
-            sys.exit("Stopped: you left the game, or an ad opened")
+            stop_taps()
+            taps.wait(timeout=10)
+            return
         time.sleep(0.2)
     if taps.returncode:
         sys.exit("adb lost the phone")
 
 
+def wait_for_board():
+    """Wait until pigs are on the screen, not just Widgetable, and return the focused window."""
+    while "widgetable" not in (app := focus()).lower() or not find_pigs(screenshot())[0] or focus() != app:
+        time.sleep(1)
+    print("Found the pigs, playing", flush=True)
+    notify("Piggy bot is playing", "Don't touch the screen. Press volume down to stop.", "oneshot 250")
+    return app
+
+
 def main():
     watch_stop_key()
-    print("Waiting for Piggy Push, open it now. Volume down stops the bot.", flush=True)
-    while "widgetable" not in (app := focus()).lower():
-        time.sleep(1)
-    notify("Piggy bot is playing", "Don't touch the screen. Press volume down to stop.", "oneshot 250")
-    last_move, expected, last, repeats, scale = time.time(), None, {}, 0, None
+    print("Waiting for a Piggy Push board, open a level now. Volume down stops the bot.", flush=True)
     while True:
-        img, pigs, seen = settled(expected)
-        scale = seen or scale or img.shape[1] / 1080  # keep the last known scale when no pigs are left
+        play(wait_for_board())
+        print("Paused: the board is gone. Open a level to continue.", flush=True)
+        notify("Piggy bot paused", "Open a level to continue. Press volume down to stop.", "oneshot 100")
+
+
+def play(app):
+    """Play until the board is gone: another app or an ad opened, or no pigs for GIVE_UP seconds."""
+    last_move, expected, last, repeats = time.time(), None, {}, 0
+    while True:
+        pigs = settled(expected)
         expected = None
         if focus() != app:
-            sys.exit("Stopped: you left the game, or an ad opened")
+            return
         moves = solve(pigs)
         if not moves:
-            if button := claim_button(img, scale):
-                print("Game over, claiming coins and starting again", flush=True)
-                tap([button], app)
-                last_move = time.time()
-                time.sleep(3)
-            elif time.time() - last_move > GIVE_UP:
-                stop("nothing to do")
+            if time.time() - last_move > GIVE_UP:
+                if not pigs:
+                    return
+                stop("no pig can move")
             continue
         repeats = repeats + 1 if same(pigs, last) else 0
         last = pigs

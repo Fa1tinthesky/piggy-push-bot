@@ -68,7 +68,8 @@ Names vary a little between phones. Czech Samsung names are in brackets.
 6. Start the bot with `./piggy.py` (uv) or `python piggy.py`.
 7. Open Piggy Push on a level and leave the phone alone.
 
-To stop, press **volume down** on the phone, press Ctrl+C on the computer, or open another app.
+To stop, press **volume down** on the phone, or press Ctrl+C on the computer. If you leave the board, the bot
+pauses, and it carries on when you open a level again.
 
 The only computer I've run the bot from uses Linux. macOS and Windows should work, but I haven't tested them.
 
@@ -90,7 +91,6 @@ You need Android 11 or newer, Wi-Fi, and about 300 MB of free space.
    ```
    U=https://raw.githubusercontent.com/Fa1tinthesky/piggy-push-bot/main
    curl -fL $U/piggy.py -o ~/piggy.py
-   curl -fL $U/get.npy -o ~/get.npy
    curl -fL $U/termux-piggy.sh -o $PREFIX/bin/piggy
    chmod +x $PREFIX/bin/piggy
    ```
@@ -109,29 +109,30 @@ You need Android 11 or newer, Wi-Fi, and about 300 MB of free space.
 3. If it asks for a port, type the number after the colon under **IP address & Port** (*IP adresa a port*) on the
    main Wireless debugging screen. This is a different number from the pairing port, and it changes when you restart the phone or
    switch wireless debugging off and on.
-4. When it says `Waiting for Piggy Push`, open the game on a level and leave the phone alone.
+4. When it says `Waiting for a Piggy Push board`, open a level and leave the phone alone.
 
-To stop, press **volume down**, or open any other app. The game keeps your progress and offers to resume next time.
+To stop, press **volume down**, or press Ctrl+C in Termux. If you only leave the board, the bot pauses, and it carries on
+when you open a level again. The game keeps your progress and offers to resume next time.
 
 ## What it does and doesn't do
 
+- It waits until it sees pigs on a Piggy Push board, so you can use the rest of Widgetable while it's waiting.
 - When it starts playing, the phone shows a notification and vibrates once. When it stops, it vibrates twice and the
   notification says why. The notification comes from Android's "Shell", and may only show as an icon in the status bar.
-- After Game Over it waits for the revive offer to expire, taps the free **Get** button and starts again. I've tested
-  this on a saved screenshot, but not in a full unattended run.
-- It should never tap ads, boosters or purchases. If an ad or another app opens, it stops.
+- After Game Over it pauses. Claim your coins and start a new game yourself, and it carries on.
+- It should never tap ads, boosters or purchases. If an ad or another app opens, it pauses until the board is back.
 - The game limits how many times you can claim coins ("Claims left"), so long runs are worth more than many short ones.
 
 ## Problems
 
 | Problem | What to do |
 |---|---|
-| Volume down does nothing | Open another app instead, which also stops the bot. Some phones may not let `adb` see the buttons. |
+| Volume down does nothing | Open another app to pause the bot, then press Ctrl+C in Termux or on the computer. Some phones may not let `adb` see the buttons. |
 | `unauthorized` | Unlock the phone and tap **Allow** on the debugging prompt. |
-| `failed to connect` | Wrong or old port. Use the one on the main Wireless debugging screen, not the pairing window. |
+| `failed to connect` | Wrong or old port. Use the one on the main Wireless debugging screen, not the pairing window. The port can also change when you plug in or unplug the cable. |
 | "Pairing failed" (*Párování se nezdařilo*) | Keep the pairing window open while you type, and check that Wi-Fi is on. If Termux is already under **Paired devices**, you don't need to pair. |
 | `more than one device` | Unplug other phones, or run `adb disconnect`. |
-| `Need a portrait RGBA screen` | Hold the phone upright and turn off auto-rotate. |
+| It keeps waiting on a level | Hold the phone upright and turn off auto-rotate. If that doesn't help, it may not recognise the board on your phone. |
 | It starts but never taps | It may not recognise the board on your phone. Open an issue with a screenshot, and hide anything private first. |
 | `Stopped: ...` | If it mentions a screenshot, look at `stopped.png`. Then start the bot again. |
 
