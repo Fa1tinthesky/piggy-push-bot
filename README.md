@@ -10,6 +10,11 @@ way it faces, then plans the whole level and taps the pigs in an order that free
 [Watch the video with sound](demo.mp4). The gameplay and the bot's output are from a real run. I added the pop-up
 notifications, the volume button press and the sounds in editing, and hid the scores.
 
+[<img src="demo-vision.gif" width="300" alt="Numbered boxes follow each pig as the bot clears a board of 33, and a counter drops to zero">](demo-vision.mp4)
+
+This is what the bot sees. The boxes and the counter come from its own pig detection. I added them to a recording of a
+real run, cut the pauses and sped it up 1.25×. The bot doesn't draw anything on your phone.
+
 You can run it [from a computer with a cable](#option-1-with-a-cable-from-a-computer), or
 [on the phone itself](#option-2-without-a-cable-on-the-phone) in Termux, with no cable.
 
